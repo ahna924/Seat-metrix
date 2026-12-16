@@ -1,0 +1,5 @@
+.venv/
+.env
+__pycache__/
+data/ratelimit.json
+data/visits.txt
