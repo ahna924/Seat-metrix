@@ -1,0 +1,87 @@
+{% from "_macros.html" import route_timeline, matrix_table %}
+{# One accent per train so neighbouring cards are easy to tell apart; all sit on the page's palette. #}
+{% set accents = ["#006a4e", "#1864ab", "#7048e8", "#c2255c", "#0c8599", "#d9480f", "#5c940d", "#862e9c"] %}
+{% if scan_note %}<p class="meta scan-note"><i class="fa-solid fa-filter"></i> {{ scan_note }}</p>{% endif %}
+{% for t in trains %}
+<article class="card train-result" style="--accent: {{ accents[loop.index0 % accents|length] }}">
+  <header class="tr-head">
+    <div class="tr-title">
+      <i class="fa-solid fa-train-subway"></i>
+      <h3>{{ t.route.train_name }}</h3>
+    </div>
+    <div class="tr-times">
+      <span><small>{{ t.from|replace('_', ' ') }}</small><b>{{ t.departure }}</b></span>
+      <span class="tr-arrow"><i class="fa-solid fa-arrow-right-long"></i><small>{{ t.travel_time }}</small></span>
+      <span><small>{{ t.to|replace('_', ' ') }}</small><b>{{ t.arrival }}</b></span>
+    </div>
+    {% if t.direct %}
+      {% if t.direct.seats > 0 %}
+      <a class="tr-direct" href="{{ t.direct.buy }}" target="_blank" rel="noopener">
+        <b>{{ t.direct.seats }}</b> {{ query.seat }} seats · ৳{{ t.direct.fare }} <i class="fa-solid fa-arrow-up-right-from-square"></i>
+      </a>
+      {% else %}
+      <span class="tr-direct sold">{{ query.seat }} sold out end-to-end · ৳{{ t.direct.fare }}</span>
+      {% endif %}
+    {% endif %}
+  </header>
+
+  <details class="toggle tr-route">
+    <summary>
+      <i class="fa-solid fa-route"></i>
+      <span class="when-closed">View Train Route</span>
+      <span class="when-open">Hide Train Route</span>
+      <i class="fa-solid fa-chevron-down chev end"></i>
+    </summary>
+    {{ route_timeline(t.route, t.span, t.board, t.alight) }}
+  </details>
+
+  <div class="tr-matrix">
+    {% if t.matrix %}
+      {% if query.show_splits %}
+      {% set n_splits = t.splits | sum(attribute='found') %}
+      <details class="splits">
+        <summary class="splits-title"><i class="fa-solid fa-code-branch"></i> Split options
+          <span class="split-count">{{ n_splits }} found</span>
+          <small>{{ t.from|replace('_', ' ') }} → {{ t.to|replace('_', ' ') }} on 2 to 4 tickets, every leg with seats · fewest tickets first, then cheapest</small>
+          <i class="fa-solid fa-chevron-down chev end"></i></summary>
+        {% if t.direct and t.direct.seats > 0 %}
+          <p class="split-direct"><i class="fa-solid fa-circle-check"></i> Direct ticket available: {{ t.direct.seats }} seats · ৳{{ t.direct.fare }}
+            <a href="{{ t.direct.buy }}" target="_blank" rel="noopener">Buy</a></p>
+        {% endif %}
+        {% for g in t.splits if g.found %}
+          <p class="split-group">{{ g.tickets }} tickets <small>{{ g.found }} found{% if g.found > g.options|length %}, showing cheapest {{ g.options|length }}{% endif %}</small></p>
+          {% for o in g.options %}
+          <div class="split">
+            <span class="split-n">{{ loop.index }}</span>
+            {% for l in o.legs %}
+              {% if not loop.first %}<span class="plus">+</span>{% endif %}
+              <span class="leg"><b>{{ l.from|replace('_', ' ') }} → {{ l.to|replace('_', ' ') }}</b> {{ l.seats }} seats · ৳{{ l.fare }}
+                <a href="{{ l.buy }}" target="_blank" rel="noopener">Buy leg {{ loop.index }}</a></span>
+            {% endfor %}
+            <span class="split-total">= ৳{{ o.total }}</span>
+          </div>
+          {% endfor %}
+        {% endfor %}
+        {% if not n_splits %}
+          <p class="meta">No journey on 2 to 4 tickets with seats on every leg.</p>
+        {% endif %}
+        {% if t.minimized %}
+          <p class="meta split-note"><i class="fa-solid fa-circle-info"></i> Minimize search is on, so most middle stations weren't checked. Turn it off to find every 3 to 4 ticket journey.</p>
+        {% endif %}
+      </details>
+      {% endif %}
+      <p class="meta">
+        <span class="pill seat"><i class="fa-solid fa-chair"></i> {{ query.seat }}</span>
+        {{ t.matrix.total_seats }} seats across {{ t.matrix.stations|length }} stations ·
+        <span class="target-key"></span> {{ t.from|replace('_', ' ') }} → {{ t.to|replace('_', ' ') }} · click a cell to buy
+      </p>
+      {{ matrix_table(t.matrix, (t.from, t.to)) }}
+    {% else %}
+      <p class="meta">No intermediate {{ query.seat }} segments are on sale for this train.</p>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+{% if hidden %}
+<p class="meta center">{{ hidden }} more train{{ 's' if hidden > 1 }} run this route but don't sell {{ query.seat }}.</p>
+{% endif %}
